@@ -1,10 +1,11 @@
 /* The robot in a dark studio: meshes, light, and the place of every mesh at a moment. */
 import { groups, merged } from "./model.js";
-import { Cable, between, clipsOf, moment, turned } from "./motion.js";
+import { Cable, between, clipsOf, flipped, moment, turned } from "./motion.js";
 
 const T = window.THREE;
 const METAL = { alu: [0.85, 0.32], plate_alu: [0.85, 0.38], steel: [0.9, 0.28], brass: [0.9, 0.3], plate_black: [0.35, 0.42], motor: [0.1, 0.5], screen: [0.2, 0.12] }, PLAIN = [0, 0.55], THING = [0, 0.38];
 export const VIEW = 24;                                       // degrees
+const FLIPS = 2;                                              // how a thing moves: 0 and 1 belong to the claw, 2 is the Toggle, 3 the wall that carries it
 const FLOOR = 9000, SMALL_SCREEN = 760;
 const ease = (p) => { const q = Math.min(1, Math.max(0, p)); return q < 0.5 ? 4 * q ** 3 : 1 - (2 - 2 * q) ** 3 / 2; };
 
@@ -69,7 +70,7 @@ export class Stage {
       return { cable, mesh };
     });
     this.things = robot.things.map(([shape, colour, moves, ...m]) => {
-      const mesh = this.part(merged([{ shape: robot.shapes[shape], m }]), { colour, moves: moves === 1, thing: true });
+      const mesh = this.part(merged([{ shape: robot.shapes[shape], m }]), { colour, moves, thing: true });
       if (this.paints[colour].transparent) Object.assign(mesh, { castShadow: false, renderOrder: 1 });
       return mesh;
     });
@@ -120,8 +121,10 @@ export class Stage {
     for (const m of this.parts) place(m);
     for (const { cable, mesh } of this.cables) { cable.move(now.a, now.b, now.f); place(mesh); }
     for (const m of this.things) {
-      m.visible = clip === "claw";
-      if (m.userData.moves && m.visible) between(this.robot.unit, Math.floor(now.frame) * 12, Math.min(this.clips.claw.t.length - 1, Math.floor(now.frame) + 1) * 12, now.frame % 1, m.matrix);
+      const { moves } = m.userData;
+      m.visible = clip === (moves < FLIPS ? "claw" : "toggle");
+      if (moves === FLIPS && m.visible) flipped(this.clips.toggle.flip, now, m.matrix);
+      if (moves === 1 && m.visible) between(this.robot.unit, Math.floor(now.frame) * 12, Math.min(this.clips.claw.t.length - 1, Math.floor(now.frame) + 1) * 12, now.frame % 1, m.matrix);
       m.matrixWorldNeedsUpdate = true;
     }
     this.floor.visible = apart < 0.01;

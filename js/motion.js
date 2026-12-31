@@ -16,7 +16,7 @@ export function moment(clip, t) {
   let i = 0;
   while (i < clip.t.length - 2 && clip.t[i + 1] <= t) i++;
   const f = Math.min(1, Math.max(0, (t - clip.t[i]) / (clip.t[i + 1] - clip.t[i])));
-  return { a: clip.first + i, b: clip.first + i + 1, f, frame: i + f, lift: mix(clip.lift[i], clip.lift[i + 1], f), swing: mix(clip.swing[i], clip.swing[i + 1], f) - clip.swing[0] };
+  return { first: clip.first, a: clip.first + i, b: clip.first + i + 1, f, frame: i + f, lift: mix(clip.lift[i], clip.lift[i + 1], f), swing: mix(clip.swing[i], clip.swing[i + 1], f) - clip.swing[0] };
 }
 
 /** 3 x 4 matrix between two of a table into a matrix of three.js. */
@@ -30,6 +30,14 @@ export function turned([point, way, driver, rate, phase], drivers, out) {
   const angle = 2 * Math.PI * rate * drivers[driver] - (phase * Math.PI) / 180;
   out.makeRotationAxis(axis.set(...way), angle);
   return out.premultiply(there.makeTranslation(...point)).multiply(back.makeTranslation(-point[0], -point[1], -point[2]));
+}
+
+/** The Toggle on the field wall: turned about its long axis, lifted a little while it tips over an edge. */
+const TOGGLE_AXIS = { at: [-219.2, 0, 335.3], way: [0, -1, 0] };
+export function flipped(rows, { a, b, f, first }, out) {
+  const [from, to] = [rows[a - first], rows[b - first]], { at, way } = TOGGLE_AXIS;
+  out.makeRotationAxis(axis.set(...way), (mix(from[0], to[0], f) * Math.PI) / 180);
+  return out.premultiply(there.makeTranslation(at[0], at[1], at[2] + Math.max(0, mix(from[1], to[1], f)))).multiply(back.makeTranslation(-at[0], -at[1], -at[2]));
 }
 
 /** A cable as rings along its middle line; the rings of every frame are stored as steps from the frame before. */
