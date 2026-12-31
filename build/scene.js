@@ -3,27 +3,40 @@ import { groups } from "../js/model.js";
 import { Stage, VIEW } from "../js/stage.js";
 
 const T = window.THREE;
-const FOLLOW = 7, COMES = 0.9, NEAR = 120, FAR = 5000, SMALLEST = 95, MARGIN = 1.08, TAP = 6, GHOST = 0.17, BLACK = 0.11;     // 1/s; s; mm; mm; mm; share; pixels; opacity; brightness
+const FOLLOW = 7, COMES = 0.9, OPENS = 1.6, WAITS = 0.6, NEAR = 120, FAR = 5000, SMALLEST = 95, SMALLEST_ALONE = 34, MARGIN = 1.08, TAP = 6, GHOST = 0.17, BLACK = 0.11;     // 1/s; s; s at the table; s; mm; mm; mm; mm; share; pixels; opacity; brightness
+const BEARING = /轴承 .*ZZ$/, BRIGHT = "steel";      // black in the model, hard to see on black sheets
 const REST = { clip: "lift", t: 0, drive: 0 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/** The model with the action in place of the subsystem, and the way every part comes from in place of the exploded view. */
+/** The prints that lie alone on the table join the parts of the robot. */
+export function joined(robot, props, plan) {
+  const shapes = robot.shapes.length, extra = props.parts.map((p) => p.map((v, i) => (i === 0 ? v + shapes : i === 2 || (i >= 17 && i < 20) ? 0 : v)));
+  return [
+    { ...robot, shapes: [...robot.shapes, ...props.shapes], parts: [...robot.parts, ...extra] },
+    { ...plan, stage: [...plan.stage, ...props.parts.map((p) => p[2])], way: [...plan.way, ...props.parts.map((p) => p.slice(17, 20))], label: [...plan.label, ...plan.props], side: [...plan.side, ...props.parts.map(() => 0)] },
+  ];
+}
+
+/** The model with action and side in place of the subsystem, and the way every part comes from in place of the exploded view. */
 function staged(robot, plan) {
   const first = robot.subs.length, count = plan.steps.reduce((n, s) => n + s.actions.length, 0);
-  const row = (part, action, way) => part.map((v, i) => (i === 2 ? first + action : i >= 17 && i < 20 ? way[i - 17] : v));
+  const steel = robot.shades.indexOf(BRIGHT);
+  const row = (part, sub, way, name) => part.map((v, i) => (i === 1 && BEARING.test(name) ? steel : i === 2 ? first + sub : i >= 17 && i < 20 ? way[i - 17] : v));
   return {
     ...robot, gone: 2,
-    subs: [...robot.subs, ...Array.from({ length: count }, (_, i) => String(i))],
+    subs: [...robot.subs, ...Array.from({ length: count * 2 }, (_, i) => String(i))],
     when: Object.fromEntries(robot.subs.map((s) => [s, [0, 1]])),
-    parts: robot.parts.map((p, i) => row(p, plan.stage[i], plan.way[i])),
-    lines: robot.lines.map((l, i) => ({ ...l, part: l.part.map((v, k) => (k === 1 ? first + plan.lines[i] : v)), far: [0, 0, 0] })),
+    parts: robot.parts.map((p, i) => row(p, plan.stage[i] * 2 + plan.side[i], plan.way[i], plan.names[plan.label[i]])),
+    lines: robot.lines.map((l, i) => ({ ...l, part: l.part.map((v, k) => (k === 1 ? first + plan.lines[i] * 2 : v)), far: [0, 0, 0] })),
   };
 }
 
+const placeOf = (mesh) => { const sub = Number(mesh.userData.sub); return [sub >> 1, sub & 1]; };
+
 export class Bench {
-  constructor(canvas, robot, plan, tapped) {
-    const model = staged(robot, plan), named = new Map(robot.parts.map((p, i) => [`${robot.shapes[p[0]].n},${p.slice(5, 17)}`, plan.names[plan.label[i]]]));
-    Object.assign(this, { canvas, tapped, stage: new Stage(canvas, model), action: 0, alone: false, came: 1, dirty: true });
+  constructor(canvas, bare, props, first, tapped) {
+    const [robot, plan] = joined(bare, props, first), model = staged(robot, plan), named = new Map(robot.parts.map((p, i) => [`${robot.shapes[p[0]].n},${p.slice(5, 17)}`, plan.names[plan.label[i]]]));
+    Object.assign(this, { canvas, tapped, stage: new Stage(canvas, model), actions: plan.steps.flatMap((s) => s.actions), action: 0, alone: false, apart: false, came: 1, wait: 0, dirty: true });
     this.lists = groups(model).map((g) => g.list.map(({ shape, m }) => ({ corners: shape.m, name: named.get(`${shape.n},${m}`) })));
     this.stage.ghost.opacity = GHOST;
     robot.shades.forEach((shade, i) => { if (shade === "plate_black") this.stage.paints[i].color.setScalar(BLACK); });          // black sheets would vanish on the dark ground
@@ -39,25 +52,38 @@ export class Bench {
 
   /** action: number of the action, or null for the finished robot. */
   show(action, view, box, alone = false) {
-    const whole = action === null, moves = action !== this.action;
-    Object.assign(this, { action, alone, box });
+    const whole = action === null, moves = action !== this.action, plan = whole ? null : this.actions[action], old = new Set(plan ? plan.old : []);
+    Object.assign(this, { action, alone, box, plan, old });
     this.stage.meshes.forEach((m, i) => {
-      const own = Number(m.userData.sub), old = !whole && own < action, twin = m.children[0];
-      m.userData.far = own === action && this.come[i] ? this.come[i] : [0, 0, 0];
-      m.material = old ? this.stage.ghost : this.stage.paints[m.userData.colour];
-      Object.assign(m, { renderOrder: old ? 3 : 0, castShadow: !old });
-      Object.assign(twin, { visible: old, renderOrder: 2 });
+      const [own, side] = placeOf(m), pale = !whole && old.has(own), twin = m.children[0], brought = plan && plan.bring[own];
+      m.userData.far = brought ? [brought[0], side ? -brought[1] : brought[1], brought[2]] : own === action && this.come[i] ? this.come[i] : [0, 0, 0];
+      m.material = pale ? this.stage.ghost : this.stage.paints[m.userData.colour];
+      Object.assign(m, { renderOrder: pale ? 3 : 0, castShadow: !pale });
+      Object.assign(twin, { visible: pale, renderOrder: 2 });
     });
-    if (moves) this.came = whole || this.still ? 1 : 0;
+    if (moves) this.start();
     this.goal.az += Math.atan2(Math.sin(view[0] - this.goal.az), Math.cos(view[0] - this.goal.az));
     this.goal.el = view[1];
     this.fit();
     this.place();
   }
 
+  /** The parts come from where they start; pulled apart they stay there. */
+  start() {
+    const rest = this.action === null || this.still;
+    this.came = rest && !this.apart ? 1 : 0;
+    this.wait = this.plan && this.plan.table ? WAITS : 0;
+  }
+
+  pull(apart) {
+    this.apart = apart;
+    if (this.still) { this.came = apart ? 0 : 1; this.place(); }
+    this.wait = 0;
+  }
+
   fit() {
     if (!this.box) return;
-    const [a, b, c, d, e, f] = this.box, size = Math.max(SMALLEST, Math.hypot(d - a, e - b, f - c) / 2), wide = Math.min(1, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight));
+    const [a, b, c, d, e, f] = this.box, size = Math.max(this.plan && this.plan.solo ? SMALLEST_ALONE : SMALLEST, Math.hypot(d - a, e - b, f - c) / 2), wide = Math.min(1, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight));
     this.goal.at.set((a + d) / 2, (b + e) / 2, (c + f) / 2);
     this.goal.dist = (size * MARGIN) / Math.sin((VIEW * Math.PI) / 360) / wide;
     this.dirty = true;
@@ -67,10 +93,10 @@ export class Bench {
     const { stage } = this;
     stage.shown = "";
     stage.pose({ ...REST, apart: 1 - this.came });
-    stage.floor.visible = !this.alone;
+    stage.floor.visible = !this.alone && !(this.plan && this.plan.table && !this.plan.solo);
     for (const m of stage.meshes) {
-      const own = Number(m.userData.sub);
-      m.visible = this.action === null || own === this.action || (own < this.action && !this.alone);
+      const [own, side] = placeOf(m);
+      m.visible = this.plan ? (own === this.action || own in this.plan.bring || (this.old.has(own) && !this.alone)) && !(side && this.plan.half) : !this.actions[own].solo;
     }
     this.dirty = true;
   }
@@ -86,7 +112,9 @@ export class Bench {
     requestAnimationFrame((t) => this.loop(t));
     const dt = Math.min(0.05, (ms - this.last) / 1000), { now, goal, stage } = this, k = 1 - Math.exp(-dt * FOLLOW);
     this.last = ms;
-    if (this.came < 1) { this.came = Math.min(1, this.came + dt / COMES); this.place(); }
+    const end = this.apart && this.action !== null ? 0 : 1;
+    if (this.came !== end && this.wait > 0) this.wait -= dt;
+    else if (this.came !== end) { const by = dt / (this.plan && this.plan.table ? OPENS : COMES); this.came = end ? Math.min(1, this.came + by) : Math.max(0, this.came - by); this.place(); }
     const left = Math.abs(goal.az - now.az) + Math.abs(goal.el - now.el) + Math.abs(goal.dist - now.dist) / 1000 + goal.at.distanceTo(now.at) / 1000;
     if (left < 1e-4 && !this.dirty) return;
     for (const key of ["az", "el", "dist"]) now[key] += (goal[key] - now[key]) * k;
