@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b0e11">
+<title>Override 搭建教程</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="build.css?v=1">
+<link rel="preload" href="../model.bin?v=2" as="fetch" crossorigin>
+</head>
+<body>
+<nav id="steps" aria-label="步骤"></nav>
+<main id="scene">
+  <canvas id="view" aria-label="这一步的三维模型"></canvas>
+  <div id="load"><i></i></div>
+  <p id="name" aria-live="polite"></p>
+  <button type="button" id="alone" aria-pressed="false">只看新零件</button>
+</main>
+<section id="text" tabindex="-1"></section>
+<div id="turn"><button type="button" id="back">上一步</button><button type="button" id="next">下一步</button></div>
+
+<template id="prep">
+  <h1>开始之前</h1>
+  <p>这份教程一次装一台车，数量都是一台车的。第二台照着再做一遍。</p>
+  <p>车还没有实际装过。步骤是按 3D 模型排的，每颗螺丝都检查过内六角能不能伸进去。装第一台的时候边装边核对，对不上的地方记下来再改。</p>
+  <h2>工具</h2>
+  <ul>
+    <li>内六角：2 mm 拧紧定螺丝，2.5 mm 拧 M4 圆头和沉头，3 mm 拧 M4 圆柱头，3/32 英寸拧 #8-32</li>
+    <li>小号十字螺丝刀，拧滑轨的 M3</li>
+    <li>7 mm 和 5.5 mm 套筒，拧 M4 和 M3 螺母</li>
+    <li>电烙铁和 M4 铜螺母烙铁头</li>
+    <li>智能线压线钳、扎带、剪刀</li>
+    <li>中强度螺纹胶，例如乐泰 243</li>
+    <li>水平仪和弹簧秤</li>
+  </ul>
+  <h2>先做这些</h2>
+  <ul>
+    <li>打印件去掉支撑。铜螺母用烙铁压到和表面齐平，放凉以后拧一颗 M4 试一下。</li>
+    <li>拿一根轴承压条试一个 F608ZZ，应该用手能压进去，不晃。</li>
+    <li>方轴穿一下 48 齿和 36 齿齿轮，能推进去，不晃。</li>
+    <li>铝板对照图纸分好左右和正反，每个螺纹孔都用螺丝试一遍。</li>
+    <li>电机换好齿轮盒：底盘 8 个蓝色，升降和手腕 3 个绿色，拨臂 2 个红色。贴上端口号。</li>
+    <li>按“走线”那一步的线长表剪好 17 根智能线，压好头，逐根测试。手腕那根先只压主控一头。</li>
+  </ul>
+  <h2>铜螺母压在哪里</h2>
+  <table>
+    <thead><tr><th>打印件</th><th>每件</th></tr></thead>
+    <tbody>
+      <tr><td>gear_48t_wide</td><td>4 个 M4×6</td></tr>
+      <tr><td>motor_cap</td><td>3 个 M4×6</td></tr>
+      <tr><td>rear_pocket</td><td>4 个 M4×6</td></tr>
+      <tr><td>battery_slot</td><td>3 个 M4×6</td></tr>
+      <tr><td>tracker_hinge_block</td><td>2 个 M4×6</td></tr>
+      <tr><td>bottle_saddle</td><td>2 个 M4×6</td></tr>
+      <tr><td>cylinder_bar</td><td>2 个 M4×6</td></tr>
+      <tr><td>wrist_gear_hub</td><td>6 个 M4×6</td></tr>
+      <tr><td>toggle_bracket_left / right</td><td>4 个 M4×6</td></tr>
+      <tr><td>idler_tube、motor_shaft_tube</td><td>1 个 M4×4</td></tr>
+      <tr><td>tracker_arm_sensor_left / right</td><td>1 个 M4×4</td></tr>
+      <tr><td>chain_block_stage2、chain_block_carriage</td><td>2 个 M4×4</td></tr>
+      <tr><td>wrist_shaft_sleeve</td><td>2 个 M4×4</td></tr>
+      <tr><td>crosshead、wrist_cable_clip、toggle_hook</td><td>1 个 M4×4</td></tr>
+    </tbody>
+  </table>
+  <p>一台车一共 102 个长 6 mm 的，26 个长 4 mm 的。</p>
+  <h2>一直要记住的</h2>
+  <ul>
+    <li>拧进铝板的螺丝都加螺纹胶。</li>
+    <li>先把一块板上的螺丝全部拧上两圈，对齐以后再拧紧。</li>
+    <li>车头是主控和电池那一头。左右是从车尾往车头看的左右。</li>
+  </ul>
+</template>
+
+<template id="power">
+  <h1>第一次开机</h1>
+  <p>把车架起来，轮子离开桌面。一次只转一个电机，电压 2 V。</p>
+  <h2>端口和方向</h2>
+  <p>“反向”是程序里 vex::motor 的 reversed。转动方向是从电机轴的一头看过去的。</p>
+  <table>
+    <thead><tr><th>口</th><th>接到</th><th>正转时</th><th>反向</th></tr></thead>
+    <tbody>
+      <tr><td>2</td><td>底盘右 1，最前</td><td>顺时针</td><td>true</td></tr>
+      <tr><td>3</td><td>底盘右 2</td><td>逆时针</td><td>false</td></tr>
+      <tr><td>4</td><td>底盘右 3</td><td>顺时针</td><td>true</td></tr>
+      <tr><td>5</td><td>底盘右 4，最后</td><td>逆时针</td><td>false</td></tr>
+      <tr><td>19</td><td>底盘左 1，最前</td><td>逆时针</td><td>false</td></tr>
+      <tr><td>17</td><td>底盘左 2</td><td>顺时针</td><td>true</td></tr>
+      <tr><td>14</td><td>底盘左 3</td><td>逆时针</td><td>false</td></tr>
+      <tr><td>11</td><td>底盘左 4，最后</td><td>顺时针</td><td>true</td></tr>
+      <tr><td>6</td><td>升降右</td><td>逆时针</td><td>false</td></tr>
+      <tr><td>12</td><td>升降左</td><td>顺时针</td><td>true</td></tr>
+      <tr><td>9</td><td>手腕</td><td>逆时针</td><td>false</td></tr>
+      <tr><td>7</td><td>拨臂右</td><td>顺时针</td><td>true</td></tr>
+      <tr><td>13</td><td>拨臂左</td><td>逆时针</td><td>false</td></tr>
+      <tr><td>1</td><td>陀螺仪</td><td></td><td></td></tr>
+      <tr><td>16</td><td>定位轮，前后向</td><td></td><td></td></tr>
+      <tr><td>15</td><td>定位轮，横向</td><td></td><td></td></tr>
+      <tr><td>18</td><td>无线电</td><td></td><td></td></tr>
+      <tr><td>三线口 B</td><td>夹爪电磁阀</td><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <p>同一边相邻的电机方向相反，是因为有的电机带惰轮，有的直接带轮子。</p>
+  <h2>按这个顺序试</h2>
+  <ul>
+    <li>先转一个“反向”是 false 的电机。从轴的一头看，它应该逆时针转。如果是顺时针，就把 13 个电机的反向全部改过来，不要只改其中几个。</li>
+    <li>8 个底盘电机一个一个转，轮子都要往前转。同一边有两个电机互相顶着，会卡住并且发热。</li>
+    <li>两个升降电机分开试，都往上。绳子在绞盘上绕反了，这两个方向会一起反。</li>
+    <li>最后才试拨臂。臂先折好，手放在开关旁边。方向错了尖头会顶到带轮。</li>
+    <li>用手把车往前推、往左推，两个旋转传感器的读数都应该增加，不对就改那个传感器的反向。</li>
+  </ul>
+</template>
+
+<script src="../js/three.min.js"></script>
+<script type="module" src="build.js?v=1"></script>
+</body>
+</html>

@@ -35,3 +35,5 @@ nav button { min-height: 44px; padding: 0 clamp(8px, 2vw, 14px); color: var(--di
 nav button[aria-pressed="true"] { color: var(--text); }
 @media (max-width: 420px) { body { font-size: 15px; } }
 @media (max-height: 460px) { .desk { grid-auto-flow: column; justify-content: center; align-items: center; gap: 28px; padding-bottom: 8px; } .play { width: 260px; } }
+#guide { position: fixed; right: calc(20px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); min-height: 44px; display: flex; align-items: center; color: var(--dim); text-decoration: none; }
+@media (hover: hover) { #guide:hover { color: var(--text); } }
