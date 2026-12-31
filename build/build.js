@@ -130,9 +130,9 @@ function failed(e) {
   named.textContent = "3D 模型没有加载出来，请刷新一次。文字步骤可以照常看。";
 }
 
-fetch("steps.json?v=3").then((r) => { if (!r.ok) throw new Error(`steps.json: ${r.status}`); return r.json(); })
+fetch("steps.json?v=4").then((r) => { if (!r.ok) throw new Error(`steps.json: ${r.status}`); return r.json(); })
   .then((plan) => {
     const ready = start(plan);
-    return Promise.all([load("../model.bin?v=2", (share) => { bar.firstElementChild.style.transform = `scaleX(${share})`; }), load("props.bin?v=2", () => {})]).then(([robot, props]) => { ready(robot, props); bar.classList.add("done"); });
+    return Promise.all([load("../model.bin?v=2", (share) => { bar.firstElementChild.style.transform = `scaleX(${share})`; }), load("props.bin?v=3", () => {})]).then(([robot, props]) => { ready(robot, props); bar.classList.add("done"); });
   })
   .catch(failed);
