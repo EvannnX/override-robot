@@ -4,7 +4,7 @@ import { Bench } from "./scene.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const nav = $("steps"), text = $("text"), back = $("back"), next = $("next"), alone = $("alone"), bar = $("load"), named = $("name"), apart = $("apart");
-const WHOLE = { view: [0.72, 0.2], box: [-187, -188, 0, 187, 188, 380] }, CABLES_AT = ["走线", "压 17 根智能线"];
+const WHOLE = { view: [0.72, 0.2], box: [-187, -188, 0, 187, 188, 380] }, CABLES_AT = ["走线", "配好 17 根智能线"];
 
 function make(tag, words = "", more = {}) {
   return Object.assign(document.createElement(tag), { textContent: words }, more);
@@ -43,7 +43,7 @@ function details(action, plan) {
   const parts = action.parts.map(([name, spec, file, n]) => [[name, spec || file], n]), screws = action.screws.map(([name, n]) => [name, n]);
   if (parts.length) box.append(table(["零件", "数量"], parts));
   if (screws.length) box.append(table(["螺丝和螺母", "数量"], screws));
-  if (CABLES_AT.includes(action.name)) box.append(table(["口", "接到", "线长 mm"], plan.cables.map(([port, to, long]) => [port, to, long])));
+  if (CABLES_AT.includes(action.name)) box.append(table(["口", "接到", "官方线长 mm"], plan.cables.map(([port, to, long]) => [port, to, long])));
   if (action.link) box.append(make("a", action.link[0], { href: action.link[1], target: "_blank", rel: "noopener", className: "more" }));
   return box;
 }
@@ -130,9 +130,9 @@ function failed(e) {
   named.textContent = "3D 模型没有加载出来，请刷新一次。文字步骤可以照常看。";
 }
 
-fetch("steps.json?v=4").then((r) => { if (!r.ok) throw new Error(`steps.json: ${r.status}`); return r.json(); })
+fetch("steps.json?v=5").then((r) => { if (!r.ok) throw new Error(`steps.json: ${r.status}`); return r.json(); })
   .then((plan) => {
     const ready = start(plan);
-    return Promise.all([load("../model.bin?v=2", (share) => { bar.firstElementChild.style.transform = `scaleX(${share})`; }), load("props.bin?v=3", () => {})]).then(([robot, props]) => { ready(robot, props); bar.classList.add("done"); });
+    return Promise.all([load("../model.bin?v=2", (share) => { bar.firstElementChild.style.transform = `scaleX(${share})`; }), load("props.bin?v=4", () => {})]).then(([robot, props]) => { ready(robot, props); bar.classList.add("done"); });
   })
   .catch(failed);
