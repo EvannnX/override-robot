@@ -31,6 +31,8 @@ function staged(robot, plan) {
   };
 }
 
+const PUSHED = 0.55;                                          // share of the time for the way along the shaft
+const ease = (p) => { const q = clamp(p, 0, 1); return q * q * (3 - 2 * q); };
 const placeOf = (mesh) => { const sub = Number(mesh.userData.sub); return [sub >> 1, sub & 1]; };
 
 export class Bench {
@@ -93,12 +95,28 @@ export class Bench {
     const { stage } = this;
     stage.shown = "";
     stage.pose({ ...REST, apart: 1 - this.came });
+    this.turned();
     stage.floor.visible = !this.alone && !(this.plan && this.plan.table && !this.plan.solo);
     for (const m of stage.meshes) {
       const [own, side] = placeOf(m);
       m.visible = this.plan ? (own === this.action || own in this.plan.bring || (this.old.has(own) && !this.alone)) && !(side && this.plan.half) : !this.actions[own].solo;
     }
     this.dirty = true;
+  }
+
+  /** An assembly that goes on turned: along its shaft first, then round to its place. */
+  turned() {
+    const turn = this.plan && this.plan.turn;
+    if (!turn) return;
+    const push = 1 - ease(this.came / PUSHED), round = 1 - ease((this.came - PUSHED) / (1 - PUSHED));
+    for (const m of this.stage.parts) {
+      const [own, side] = placeOf(m);
+      if (!turn.of.includes(own)) continue;
+      const s = side ? -1 : 1, far = this.plan.bring[own], at = new T.Vector3(turn.at[0], turn.at[1] * s, turn.at[2]);
+      m.matrix.makeRotationAxis(new T.Vector3(turn.axis[0], turn.axis[1] * s, turn.axis[2]).normalize(), (turn.deg * s * round * Math.PI) / 180);
+      m.matrix.setPosition(at.clone().sub(at.clone().applyMatrix4(m.matrix)).add(new T.Vector3(far[0], far[1] * s, far[2]).multiplyScalar(push)));
+      m.matrixWorldNeedsUpdate = true;
+    }
   }
 
   resize() {

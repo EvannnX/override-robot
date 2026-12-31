@@ -1,6 +1,6 @@
 /* The pages of the tutorial: before the start, the steps with their actions, first power on. */
 import { load } from "../js/model.js";
-import { Bench } from "./scene.js?v=2";
+import { Bench } from "./scene.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const nav = $("steps"), text = $("text"), back = $("back"), next = $("next"), alone = $("alone"), bar = $("load"), named = $("name"), apart = $("apart");
@@ -105,7 +105,7 @@ function start(plan) {
     apart.hidden = !page.step;
     alone.hidden = !page.step || !page.action.old.length;
     pull(false);
-    named.textContent = "";
+    named.textContent = page.step ? page.action.half : "";
     document.title = `${page.step ? page.step.name : page.title} · Override 搭建教程`;
     draw();
   }
@@ -130,9 +130,9 @@ function failed(e) {
   named.textContent = "3D 模型没有加载出来，请刷新一次。文字步骤可以照常看。";
 }
 
-fetch("steps.json?v=2").then((r) => { if (!r.ok) throw new Error(`steps.json: ${r.status}`); return r.json(); })
+fetch("steps.json?v=3").then((r) => { if (!r.ok) throw new Error(`steps.json: ${r.status}`); return r.json(); })
   .then((plan) => {
     const ready = start(plan);
-    return Promise.all([load("../model.bin?v=2", (share) => { bar.firstElementChild.style.transform = `scaleX(${share})`; }), load("props.bin?v=1", () => {})]).then(([robot, props]) => { ready(robot, props); bar.classList.add("done"); });
+    return Promise.all([load("../model.bin?v=2", (share) => { bar.firstElementChild.style.transform = `scaleX(${share})`; }), load("props.bin?v=2", () => {})]).then(([robot, props]) => { ready(robot, props); bar.classList.add("done"); });
   })
   .catch(failed);
